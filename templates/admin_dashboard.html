@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<!-- Dashboard Header -->
+<div class="dashboard-header">
+    <h1 class="dashboard-title">⚙️ Admin Dashboard</h1>
+    <a href="/admin/logout" class="btn btn-secondary btn-sm">Logout</a>
+</div>
+
+<!-- Dashboard Grid -->
+<div class="dashboard-grid">
+
+    <!-- Dataset Management -->
+    <div class="glass-card">
+        <h2 class="dashboard-section-title">
+            <span>📂</span> Dataset Management
+        </h2>
+
+        <div id="upload-zone" class="upload-zone">
+            <span class="upload-zone-icon">☁️</span>
+            <p class="upload-zone-text">Drag &amp; drop your dataset here</p>
+            <p class="upload-zone-hint">or click to browse · CSV files supported</p>
+            <input type="file" id="upload-input" class="upload-input" accept=".csv">
+        </div>
+
+        <button id="upload-btn" class="btn btn-primary btn-sm btn-block" disabled>
+            ⬆ Upload Dataset
+        </button>
+
+        <div id="upload-status" class="upload-status"></div>
+    </div>
+
+    <!-- Model Training -->
+    <div class="glass-card">
+        <h2 class="dashboard-section-title">
+            <span>🧠</span> Model Training
+        </h2>
+
+        <div class="form-group">
+            <label class="form-label" for="classifier-select">Select Classifier</label>
+            <select id="classifier-select" class="form-select">
+                <option value="logistic_regression">Logistic Regression</option>
+                <option value="passive_aggressive">Passive Aggressive</option>
+                <option value="naive_bayes">Naive Bayes</option>
+                <option value="random_forest">Random Forest</option>
+            </select>
+        </div>
+
+        <button id="train-btn" class="btn btn-primary btn-block">
+            🚀 Retrain Model
+        </button>
+
+        <div id="training-status" class="training-status">
+            <div class="training-spinner"></div>
+            <span id="training-status-text">Training in progress…</span>
+        </div>
+    </div>
+
+    <!-- Performance Metrics -->
+    <div class="glass-card">
+        <h2 class="dashboard-section-title">
+            <span>📊</span> Performance Metrics
+        </h2>
+
+        <table class="metrics-table">
+            <thead>
+                <tr>
+                    <th>Metric</th>
+                    <th>Value</th>
+                </tr>
+            </thead>
+            <tbody id="metrics-body">
+                <tr>
+                    <td>Accuracy</td>
+                    <td class="metric-value" id="metric-accuracy">—</td>
+                </tr>
+                <tr>
+                    <td>Precision</td>
+                    <td class="metric-value" id="metric-precision">—</td>
+                </tr>
+                <tr>
+                    <td>Recall</td>
+                    <td class="metric-value" id="metric-recall">—</td>
+                </tr>
+                <tr>
+                    <td>F1 Score</td>
+                    <td class="metric-value" id="metric-f1">—</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Logs Section -->
+<div class="glass-card">
+    <h2 class="dashboard-section-title">
+        <span>📋</span> System Logs
+    </h2>
+    <div id="log-viewer" class="log-viewer">Waiting for log data…</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}
