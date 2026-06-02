@@ -52,6 +52,40 @@
             🚀 Retrain Model
         </button>
 
+        <!-- Animated training console (revealed while training is in flight) -->
+        <div id="training-panel" class="training-panel">
+            <div class="train-orb">
+                <div class="train-orb-core"></div>
+                <span class="train-orb-ring"></span>
+                <span class="train-orb-ring train-orb-ring--2"></span>
+                <span class="train-orb-pct" id="train-percent">0%</span>
+            </div>
+
+            <div class="train-progress-track">
+                <div class="train-progress-fill" id="train-progress-fill"></div>
+            </div>
+
+            <ol class="train-pipeline" id="train-pipeline">
+                <li class="train-step" data-stage="load">
+                    <span class="train-step-dot"></span><span class="train-step-label">Load dataset</span>
+                </li>
+                <li class="train-step" data-stage="preprocess">
+                    <span class="train-step-dot"></span><span class="train-step-label">Preprocess text</span>
+                </li>
+                <li class="train-step" data-stage="vectorize">
+                    <span class="train-step-dot"></span><span class="train-step-label">Extract features</span>
+                </li>
+                <li class="train-step" data-stage="train">
+                    <span class="train-step-dot"></span><span class="train-step-label">Train model</span>
+                </li>
+                <li class="train-step" data-stage="evaluate">
+                    <span class="train-step-dot"></span><span class="train-step-label">Evaluate</span>
+                </li>
+            </ol>
+
+            <p class="train-message" id="train-message">Initializing…</p>
+        </div>
+
         <div id="training-status" class="training-status">
             <div class="training-spinner"></div>
             <span id="training-status-text">Training in progress…</span>

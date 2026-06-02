@@ -119,5 +119,11 @@ Once the server prints `Running on http://127.0.0.1:5000`, the project is runnin
 2. Log in using the default admin credentials:
    * **Username:** `admin`
    * **Password:** `admin123`
-3. Locate the **Training Controls** card and click the **Retrain Model** button (this trains the model on the pre-loaded synthetic dataset `data/dataset.csv`).
+3. Locate the **Model Training** card and click the **Retrain Model** button. A live, animated training pipeline streams progress from the server (load → preprocess → extract features → train → evaluate), then shows the resulting metrics.
 4. Once training finishes, navigate back to the homepage (`http://127.0.0.1:5000`), paste an article, and click **Verify Article** to see the system in action!
+
+> ⚠️ **Important:** The bundled `data/dataset.csv` has only ~30 rows and will **overfit** (it scores ~100% but generalizes poorly). For real results, grab a real Kaggle dataset first — see the **"Using a Real Dataset"** section in [`README.md`](README.md). In short:
+> 1. Download https://www.kaggle.com/datasets/clmentbisaillon/fake-and-real-news-dataset
+> 2. Put `Fake.csv` and `True.csv` into `data/`
+> 3. Run `uv run python scripts/prepare_dataset.py` (or `python scripts/prepare_dataset.py`)
+> 4. Then click **Retrain Model**.

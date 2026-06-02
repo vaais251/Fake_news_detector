@@ -16,7 +16,7 @@ All heavy I/O (CSV loading, model serialisation) uses the paths defined in
 import json
 import logging
 import os
-from typing import Dict, Optional, Tuple
+from typing import Dict, Iterator, Optional, Tuple
 
 import joblib
 import numpy as np
@@ -79,18 +79,11 @@ class NewsClassifier:
     def train(self, dataset_path: str) -> Dict[str, float]:
         """Train the classifier on a CSV dataset and persist all artefacts.
 
-        Expected CSV columns: ``id``, ``title``, ``text``, ``subject``,
-        ``date``, ``label`` (where *label* is ``'REAL'`` or ``'FAKE'``).
-
-        Pipeline:
-            1. Load and merge *title* + *text* columns.
-            2. Drop rows with NaN in the combined text or label.
-            3. Pre-process every document with :func:`preprocess_text`.
-            4. Fit TF-IDF on the full training split.
-            5. 80 / 20 stratified train/test split.
-            6. Train the selected classifier.
-            7. Evaluate with accuracy, precision, recall, F1.
-            8. Save model, vectorizer, and metrics to disk.
+        This is a thin, blocking wrapper around :meth:`train_with_progress`;
+        it simply exhausts the progress generator and returns the final
+        evaluation metrics. Callers that want live progress updates (e.g. the
+        admin dashboard's streaming endpoint) should iterate
+        :meth:`train_with_progress` directly.
 
         Args:
             dataset_path: Absolute path to the CSV file.
@@ -98,9 +91,41 @@ class NewsClassifier:
         Returns:
             A dict with keys ``accuracy``, ``precision``, ``recall``, ``f1``.
         """
+        # Drain the generator; the final ``done`` event carries the metrics.
+        for update in self.train_with_progress(dataset_path):
+            if update.get('stage') == 'done':
+                return update['metrics']
+        return self.metrics
+
+    def train_with_progress(self, dataset_path: str) -> Iterator[Dict]:
+        """Train the classifier, yielding progress updates as it goes.
+
+        Expected CSV columns: ``title``, ``text``, ``label`` (where *label* is
+        ``'REAL'`` or ``'FAKE'``). Optional ``id``/``subject``/``date`` columns
+        are ignored.
+
+        Pipeline (each stage emits a progress event):
+            1. Load and merge *title* + *text* columns.
+            2. Drop rows with NaN in the combined text or label.
+            3. Pre-process every document with :func:`preprocess_text`.
+            4. 80 / 20 stratified train/test split.
+            5. Fit TF-IDF on the training split.
+            6. Train the selected classifier.
+            7. Evaluate with accuracy, precision, recall, F1.
+            8. Save model, vectorizer, and metrics to disk.
+
+        Args:
+            dataset_path: Absolute path to the CSV file.
+
+        Yields:
+            Dicts of the form ``{'stage', 'percent', 'message'}`` during
+            training, and a final ``{'stage': 'done', 'percent': 100,
+            'message', 'metrics': {...}}`` once complete.
+        """
         logger.info("Starting training from dataset: %s", dataset_path)
 
         # 1. Load CSV
+        yield {'stage': 'load', 'percent': 4, 'message': 'Loading dataset from disk…'}
         df = pd.read_csv(dataset_path)
         logger.info("Loaded dataset with %d rows.", len(df))
 
@@ -109,28 +134,60 @@ class NewsClassifier:
 
         # 3. Drop NaN
         df.dropna(subset=['combined', 'label'], inplace=True)
-        logger.info("Rows after dropping NaN: %d", len(df))
+        total = len(df)
+        logger.info("Rows after dropping NaN: %d", total)
 
-        # 4. Preprocess
-        logger.info("Preprocessing texts (this may take a while) …")
-        df['processed'] = df['combined'].apply(preprocess_text)
+        if total < 4:
+            raise ValueError(
+                f"Dataset is too small to train on ({total} usable rows). "
+                "Please provide a larger dataset."
+            )
 
-        # 5. TF-IDF fit on full corpus, then split
-        texts = df['processed'].values
+        yield {
+            'stage': 'preprocess',
+            'percent': 8,
+            'message': f'Loaded {total:,} articles. Cleaning & tokenizing text…',
+        }
+
+        # 4. Preprocess — the slowest stage, so report incremental progress.
+        #    Preprocessing spans roughly 8% → 60% of the overall bar.
+        logger.info("Preprocessing %d texts …", total)
+        processed = []
+        report_every = max(1, total // 40)  # ~40 progress ticks
+        for i, raw in enumerate(df['combined'].values):
+            processed.append(preprocess_text(raw))
+            if (i + 1) % report_every == 0 or (i + 1) == total:
+                pct = 8 + int(52 * (i + 1) / total)
+                yield {
+                    'stage': 'preprocess',
+                    'percent': pct,
+                    'message': f'Preprocessing articles… {i + 1:,}/{total:,}',
+                }
+
         labels = df['label'].values
 
+        # 5. Stratified train/test split, then fit TF-IDF on the training split.
+        yield {'stage': 'vectorize', 'percent': 64, 'message': 'Splitting data & extracting TF-IDF features…'}
         X_train, X_test, y_train, y_test = train_test_split(
-            texts, labels, test_size=0.2, random_state=42, stratify=labels,
+            processed, labels, test_size=0.2, random_state=42, stratify=labels,
         )
 
         X_train_tfidf = self.vectorizer.fit_transform(X_train)
         X_test_tfidf = self.vectorizer.transform(X_test)
+        yield {
+            'stage': 'vectorize',
+            'percent': 74,
+            'message': f'Vectorized {len(X_train):,} training docs ('
+                       f'{len(self.vectorizer.vectorizer.vocabulary_):,} features).',
+        }
 
         # 6. Train
         logger.info("Training %s classifier …", self.model_type)
+        yield {'stage': 'train', 'percent': 80, 'message': f'Training {self.model_type} classifier…'}
         self.model.fit(X_train_tfidf, y_train)
 
         # 7. Evaluate
+        yield {'stage': 'evaluate', 'percent': 92, 'message': 'Evaluating on held-out test set…'}
         y_pred = self.model.predict(X_test_tfidf)
         self.metrics = {
             'accuracy': round(accuracy_score(y_test, y_pred), 4),
@@ -141,9 +198,17 @@ class NewsClassifier:
         logger.info("Evaluation metrics: %s", self.metrics)
 
         # 8. Save
+        yield {'stage': 'save', 'percent': 97, 'message': 'Saving model artefacts to disk…'}
         self.save_model()
 
-        return self.metrics
+        yield {
+            'stage': 'done',
+            'percent': 100,
+            'message': 'Training complete.',
+            'metrics': self.metrics,
+            'train_size': len(X_train),
+            'test_size': len(X_test),
+        }
 
     # ── Prediction ────────────────────────────────────────────────────────────
 

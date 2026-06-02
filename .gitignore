@@ -11,6 +11,14 @@ __pycache__/
 
 # Trained models (can be regenerated using the Admin Panel)
 models/*.pkl
+models/metrics.json
+
+# Large raw Kaggle source files (download separately — see README)
+data/Fake.csv
+data/True.csv
+
+# Preview/launch helper (local tooling)
+.claude/launch.json
 
 # Application logs
 logs/*.log

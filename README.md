@@ -78,10 +78,40 @@ When the server starts for the first time, **no trained model exists yet**. You 
    - **Username:** `admin`
    - **Password:** `admin123`
 3. In the **Admin Dashboard**, you will see options to:
-   - **Upload Dataset:** A sample 30-article synthetic dataset (`data/dataset.csv`) is already included! If you want, you can upload your own dataset CSV (must have `text` and `label` columns).
+   - **Upload Dataset:** A small starter dataset (`data/dataset.csv`) is included for smoke-testing, but for real results you should use the Kaggle dataset described below. You can also upload your own CSV (must have `title`, `text`, and `label` columns where `label` is `REAL`/`FAKE`).
    - **Model Settings:** Select your preferred classifier model (e.g., Logistic Regression, Passive Aggressive, Multinomial Naive Bayes, or Random Forest).
-   - **Training Controls:** Click the **Retrain Model** button. This will preprocess the dataset, extract TF-IDF features, train the selected algorithm, and save the binary files to the `models/` directory.
+   - **Training Controls:** Click the **Retrain Model** button. You'll see a **live, animated training pipeline** (load → preprocess → extract features → train → evaluate) with a real-time progress bar streamed from the server, followed by animated performance metrics.
 4. Once training is complete, return to the **Home** screen, paste any news article body or headline, and click **Verify Article** to see the classification and confidence percentage!
+
+---
+
+## 📊 Using a Real Dataset (Recommended)
+
+The bundled `data/dataset.csv` only has ~30 hand-written rows — far too small to train a real classifier, so the model trivially **overfits** (it scores ~100% but generalizes poorly). For meaningful results, use a real-world corpus from Kaggle.
+
+### Recommended dataset
+
+**"Fake and Real News Dataset"** by Clément Bisaillon — ~44,000 labelled articles:
+
+🔗 https://www.kaggle.com/datasets/clmentbisaillon/fake-and-real-news-dataset
+
+This dataset ships as two files, `Fake.csv` and `True.csv`, without a `label` column. A helper script converts them into the single labelled CSV the trainer expects.
+
+### Steps
+
+1. Download the dataset from the link above and unzip it.
+2. Copy **`Fake.csv`** and **`True.csv`** into this project's **`data/`** folder.
+3. Build `data/dataset.csv`:
+   ```bash
+   uv run python scripts/prepare_dataset.py
+   ```
+   By default this creates a **balanced 10,000-row sample** (5,000 real + 5,000 fake) so training stays fast enough for a live demo. Useful flags:
+   - `--max-per-class 0` — use the **entire** corpus (slower, higher accuracy).
+   - `--max-per-class 8000` — pick a custom sample size per class.
+   - `--keep-bias` — keep the raw `"CITY (Reuters) -"` dateline on real articles. By default the script **strips** it, because that prefix is a *source leak*: a model can hit ~100% just by spotting the word "Reuters" without learning anything about misinformation.
+4. Open the Admin Dashboard and click **Retrain Model**. With real data you'll typically see accuracy in the **~95–99%** range that actually generalizes.
+
+> **Alternative datasets:** the [WELFake dataset](https://www.kaggle.com/datasets/saurabhshahane/fake-news-classification) (~72k rows) works too — just rename/remap its columns to `title`, `text`, `label` (`REAL`/`FAKE`), or adapt `scripts/prepare_dataset.py`.
 
 ---
 

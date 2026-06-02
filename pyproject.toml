@@ -11,6 +11,7 @@ dependencies = [
     "numpy>=1.23",
     "joblib>=1.2",
     "bcrypt>=4.0",
+    "pymupdf>=1.26.5",
 ]
 
 [tool.uv]

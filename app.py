@@ -12,11 +12,12 @@ This module is the single entry-point for the web server.  It:
 * Serves the public landing page (``index.html``).
 """
 
+import json
 import logging
 import os
 from logging.handlers import RotatingFileHandler
 
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, Response, jsonify, render_template, request, session
 
 from config import (
     BASE_DIR,
@@ -228,6 +229,58 @@ def api_train():
     except Exception as exc:
         logger.exception("Training failed.")
         return jsonify({'status': 'error', 'message': str(exc)}), 500
+
+
+@app.route('/api/train/stream', methods=['GET'])
+@login_required
+def api_train_stream():
+    """Train the model while streaming live progress via Server-Sent Events.
+
+    The admin dashboard opens an ``EventSource`` against this endpoint so it
+    can render a real, stage-by-stage training animation (load → preprocess →
+    vectorize → train → evaluate) instead of a single blocking spinner.
+
+    Query params::
+
+        model_type=logistic_regression | passive_aggressive | naive_bayes | random_forest
+
+    Each SSE ``data:`` line is a JSON object::
+
+        { "stage": "preprocess", "percent": 42, "message": "Preprocessing… 1,234/10,000" }
+
+    and the terminal event additionally carries the metrics::
+
+        { "stage": "done", "percent": 100, "metrics": { "accuracy": 0.97, … } }
+    """
+    model_type = request.args.get('model_type', 'logistic_regression')
+
+    def event_stream():
+        global classifier
+        try:
+            if not os.path.isfile(DATASET_PATH):
+                raise FileNotFoundError(
+                    f'Dataset not found at {DATASET_PATH}. Upload a CSV first.'
+                )
+
+            # Validate model_type early so the client gets a clean error event.
+            new_classifier = NewsClassifier(model_type=model_type)
+
+            for update in new_classifier.train_with_progress(DATASET_PATH):
+                yield f"data: {json.dumps(update)}\n\n"
+
+            # Only swap in the freshly-trained model once training succeeds.
+            classifier = new_classifier
+            logger.info("Streamed training complete. Metrics: %s", classifier.get_metrics())
+        except Exception as exc:  # noqa: BLE001 — surface any failure to the client
+            logger.exception("Streamed training failed.")
+            yield f"data: {json.dumps({'stage': 'error', 'message': str(exc)})}\n\n"
+
+    headers = {
+        'Cache-Control': 'no-cache',
+        'X-Accel-Buffering': 'no',  # disable proxy buffering so events arrive live
+        'Connection': 'keep-alive',
+    }
+    return Response(event_stream(), mimetype='text/event-stream', headers=headers)
 
 
 @app.route('/api/metrics', methods=['GET'])

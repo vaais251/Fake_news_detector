@@ -28,10 +28,17 @@ logger = logging.getLogger(__name__)
 # ─── Lazy NLTK resource bootstrap ────────────────────────────────────────────
 _NLTK_READY = False
 
+# Heavy objects that are expensive to recreate on every call. They are built
+# once (after the NLTK data is guaranteed present) and then reused across the
+# tens of thousands of documents processed during training — recreating them
+# per-call was a major training-time bottleneck on real-world datasets.
+_STEMMER = PorterStemmer()
+_STOP_WORDS: set = set()
+
 
 def _ensure_nltk_data() -> None:
     """Download required NLTK data packages if they are not already present."""
-    global _NLTK_READY
+    global _NLTK_READY, _STOP_WORDS
     if _NLTK_READY:
         return
     for resource in ('punkt_tab', 'stopwords'):
@@ -40,6 +47,8 @@ def _ensure_nltk_data() -> None:
         except LookupError:
             logger.info("Downloading NLTK resource '%s' …", resource)
             nltk.download(resource, quiet=True)
+    # Cache the English stopword set once the corpus is available.
+    _STOP_WORDS = set(stopwords.words('english'))
     _NLTK_READY = True
 
 
@@ -92,13 +101,11 @@ def preprocess_text(text: str) -> str:
     # 6. Tokenize
     tokens = word_tokenize(text)
 
-    # 7. Remove stopwords
-    stop_words = set(stopwords.words('english'))
-    tokens = [tok for tok in tokens if tok not in stop_words]
+    # 7. Remove stopwords (using the cached module-level set)
+    tokens = [tok for tok in tokens if tok not in _STOP_WORDS]
 
-    # 8. Stem
-    stemmer = PorterStemmer()
-    tokens = [stemmer.stem(tok) for tok in tokens]
+    # 8. Stem (using the cached module-level stemmer)
+    tokens = [_STEMMER.stem(tok) for tok in tokens]
 
     # 9. Rejoin
     return ' '.join(tokens)

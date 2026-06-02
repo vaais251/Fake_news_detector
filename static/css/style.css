@@ -973,6 +973,182 @@ input, textarea, select, button {
   flex-shrink: 0;
 }
 
+/* ── Live Training Animation Panel ────────────────────────── */
+.training-panel {
+  margin-top: var(--space-lg);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-lg);
+  border-radius: var(--radius-md);
+  background: rgba(124, 58, 237, 0.06);
+  border: 1px solid rgba(124, 58, 237, 0.18);
+  animation: slideUp 0.45s ease;
+}
+
+.training-panel.visible {
+  display: flex;
+}
+
+/* Pulsing orb with concentric rings + live percentage */
+.train-orb {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+}
+
+.train-orb-core {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent-gradient);
+  box-shadow: var(--shadow-glow-purple);
+  animation: trainPulse 1.4s ease-in-out infinite;
+}
+
+.train-orb-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(124, 58, 237, 0.5);
+  animation: ringExpand 1.8s ease-out infinite;
+}
+
+.train-orb-ring--2 {
+  border-color: rgba(6, 182, 212, 0.45);
+  animation-delay: 0.9s;
+}
+
+.train-orb-pct {
+  position: absolute;
+  font-size: 0.95rem;
+  font-weight: var(--fw-bold);
+  color: var(--text-primary);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* When training finishes, freeze the orb into a steady glow */
+.training-panel.train-done .train-orb-core {
+  animation: none;
+  background: var(--color-success);
+  box-shadow: var(--shadow-glow-green);
+}
+
+.training-panel.train-done .train-orb-ring {
+  animation: none;
+  opacity: 0;
+}
+
+/* Gradient progress bar with moving shimmer */
+.train-progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.train-progress-fill {
+  width: 0;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: linear-gradient(90deg, #7c3aed, #06b6d4, #7c3aed);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  transition: width 0.4s ease;
+}
+
+.training-panel.train-done .train-progress-fill {
+  background: var(--color-success);
+  animation: none;
+}
+
+/* Pipeline of stages */
+.train-pipeline {
+  list-style: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.train-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  transition: color var(--transition-base);
+}
+
+.train-step-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--text-muted);
+  flex-shrink: 0;
+  transition: all var(--transition-base);
+}
+
+.train-step.active {
+  color: var(--text-primary);
+  font-weight: var(--fw-medium);
+}
+
+.train-step.active .train-step-dot {
+  border-color: var(--accent-purple);
+  background: var(--accent-purple);
+  box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.18);
+  animation: trainPulse 1s ease-in-out infinite;
+}
+
+.train-step.done {
+  color: var(--text-secondary);
+}
+
+.train-step.done .train-step-dot {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  box-shadow: none;
+  animation: none;
+}
+
+.train-step.done .train-step-label::after {
+  content: ' ✓';
+  color: var(--color-success);
+}
+
+.train-message {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  text-align: center;
+  min-height: 1.2em;
+  font-family: var(--font-mono);
+}
+
+/* Highlight pulse on a metric row when its value updates */
+.metric-row-updated {
+  animation: metricFlash 1s ease;
+}
+
+@keyframes metricFlash {
+  0%   { background: rgba(6, 182, 212, 0.25); }
+  100% { background: transparent; }
+}
+
+@keyframes trainPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(1.12); opacity: 0.85; }
+}
+
+@keyframes ringExpand {
+  0%   { transform: scale(0.6); opacity: 0.8; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+
 /* ── Misc ─────────────────────────────────────────────────── */
 .text-center {
   text-align: center;
